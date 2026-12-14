@@ -1,0 +1,11 @@
+# Your own data (jobs, cards, drawings) and backups stay on your Macs
+data/
+older/
+.DS_Store
+*.icloud
+
+# prototypes built with real photos inside
+prototypes/*.built.html
+__pycache__/
+# pictures a test window took: they show real product photos
+tests/*picture*.png

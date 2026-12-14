@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA Studio</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- Three columns and the lines between them. layout.js puts them in her order and sizes. -->
+<div class="app" id="app">
+
+  <!-- 1. Where: what Claude put in front of her first, then the photos by themselves, then the jobs (folded away) -->
+  <nav class="panel sidebar" id="p-jobs" data-panel="jobs" aria-label="Lists">
+    <div class="grip" title="Drag to move this column"></div>
+    <div class="side-head"><h2>From Claude</h2><button class="icon" id="setup" data-icon="gear" title="Setup: where QA Studio finds things on this Mac (⌘,)" aria-label="Setup"></button><button class="icon" id="help" data-icon="help" title="How to use QA Studio (?)" aria-label="How to use QA Studio"></button></div>
+    <ul class="nav smart" id="smart-claude">
+      <li data-sel="review" data-icon="tray" tabindex="0" title="Photos Claude sent that wait for your answer, and what it is working on"><span class="name">To review</span><span class="count" id="count-review"></span></li>
+      <li data-sel="said" data-icon="chat" tabindex="0" title="Every product Claude named in a chat lately, or that you opened from a link"><span class="name">Mentioned in chat</span><span class="count" id="count-said"></span></li>
+      <li data-sel="answered" data-icon="check" tabindex="0" title="What you already answered"><span class="name">Answered</span><span class="count" id="count-answered"></span></li>
+    </ul>
+    <h2 class="side-label">Photos</h2>
+    <ul class="nav smart" id="smart">
+      <li data-sel="recent" data-icon="clock" tabindex="0" title="Products with new or changed photos in the last 2 days"><span class="name">Latest work</span><span class="count" id="count-recent"></span></li>
+      <li data-sel="flagged" data-icon="flag" tabindex="0"><span class="name">Flagged</span><span class="count" id="count-flagged"></span></li>
+      <li data-sel="all" data-icon="grid" tabindex="0"><span class="name">All products</span><span class="count" id="count-all"></span></li>
+    </ul>
+    <!-- Jobs: lists she keeps herself. Folded away until she opens them; a job she is done with is ticked off. -->
+    <details class="fold" id="jobs-wrap">
+      <summary><span class="name">Jobs</span><span class="count" id="count-jobs"></span><button class="icon" id="new-job" data-icon="plus" title="New job" aria-label="New job"></button></summary>
+      <ul class="nav" id="jobs"></ul>
+      <details class="fold not-doing fades" id="not-doing-wrap" hidden>
+        <summary><span class="name">Done and not doing</span><span class="count" id="count-hidden"></span></summary>
+        <ul class="nav" id="jobs-hidden"></ul>
+      </details>
+    </details>
+    <footer class="side-foot">
+      <button class="quiet" id="refresh" title="Look for new and changed photos now"><span id="scan-state">Looking for photos…</span></button>
+      <span id="studio-state" aria-live="polite"></span>
+      <span id="save-state" aria-live="polite"></span>
+    </footer>
+  </nav>
+  <div class="split"></div>
+
+  <!-- 2. What: the products in the chosen job (or all of them) -->
+  <section class="panel column" id="p-products" data-panel="products" aria-label="Products">
+    <div class="grip" title="Drag to move this column"></div>
+    <header class="col-head" id="col-head"></header>
+    <form class="add fades" id="add-form" hidden autocomplete="off">
+      <input id="add-input" placeholder="Add a product or a to-do" aria-label="Add a product or a to-do">
+      <ul class="suggest pops" id="suggest" hidden></ul>
+    </form>
+    <div class="search fades" id="search-wrap" hidden>
+      <input id="search" type="search" placeholder="Search by SKU or name" aria-label="Search products">
+    </div>
+    <ul class="items" id="items"></ul>
+  </section>
+  <div class="split"></div>
+
+  <!-- 3. The product: ours next to the reference, the decision, the photos -->
+  <main class="panel viewer" id="p-viewer" data-panel="viewer" aria-label="Product">
+    <div class="grip" title="Drag to move this column"></div>
+    <header class="v-head" id="v-head"></header>
+    <section class="desk-banner fades" id="desk-banner" aria-label="From Claude" hidden></section>
+
+    <!-- The stage. Its tools float on it: how to compare, zoom, Draw, Big view; in Draw they become the pens. -->
+    <section class="compare-panel" id="compare-panel" aria-label="Compare photos" hidden>
+      <div id="compare" class="compare" tabindex="0" aria-label="The two photos. Scroll or pinch to zoom, drag to move."></div>
+      <!-- Time Machine on the photo on the right (history.js), a mode: older / Now / newer, the stack, the dates, ↺. Over the stage, never in it. -->
+      <div class="tm pops" id="tm" hidden></div>
+      <!-- The photos' names, with ✕ (panes.js), and where a photo dragged from the dock will land. Over the stage, never in it. -->
+      <div class="pane-heads pops" id="pane-heads" hidden></div>
+      <div class="pane-drop pops" id="pane-drop" hidden></div>
+      <span class="stage-note pops" id="compare-meta"></span>
+      <span class="stage-note pops" id="stage-hint"></span>
+      <!-- The reference photos, small, to flip through for the left side; Auto = the left follows the view of ours. -->
+      <div class="ref-strip pops" id="ref-strip" aria-label="The reference photos: click or drag across to flip through them" hidden></div>
+      <!-- About the photo on the right: how it was made and what was asked. Opens upward from the note line. -->
+      <section class="story pops" id="story" aria-label="About this photo" hidden></section>
+      <div class="stage-bar">
+        <div class="stage-tools fades" id="view-tools">
+          <div class="seg" id="compare-modes" role="group" aria-label="How to compare">
+            <button data-mode="side"    aria-pressed="true"  title="The two photos next to each other (1)">Side<span class="long"> by side</span></button>
+            <button data-mode="swipe"   aria-pressed="false" title="Drag the line to wipe between them (2)">Slider</button>
+            <button data-mode="onion"   aria-pressed="false" title="One photo laid over the other (3)">See-through</button>
+            <button data-mode="flicker" aria-pressed="false" title="Switches back and forth, so small shifts jump out (4)">Blink</button>
+            <button data-mode="diff"    aria-pressed="false" title="Shows only what is different (5)">Diff<span class="long">erences</span></button>
+          </div>
+          <label class="pops" id="onion-control" hidden><input id="onion" type="range" min="0" max="100" value="50" aria-label="How see-through"></label>
+          <span class="sep"></span>
+          <button id="cmp-fit" type="button" title="Fit both photos in view (or double-click the photos)">Fit</button>
+          <button id="cmp-actual" type="button" title="Real pixels, one to one">100%</button>
+          <span class="sep"></span>
+          <button id="draw-on" type="button" data-icon="pencil" title="Draw on the photo to show what you mean (D)"><span class="long">Draw</span></button>
+          <!-- Time Machine is a mode (history.js): the clock turns it on and off -->
+          <button id="tm-on" class="icon" type="button" data-icon="clock" aria-pressed="false" title="Time Machine: go back through the older versions of the photo on the right (H)" aria-label="Time Machine"></button>
+          <button id="big-view" type="button" data-icon="expand" aria-pressed="false" title="The photos fill the window (B). Esc to come back."><span class="long">Big view</span></button>
+        </div>
+        <div class="stage-tools fades" id="draw-tools" hidden>
+          <input id="pen-size" type="range" min="0.6" max="4" step="0.2" value="1.5" title="Pen thickness" aria-label="Pen thickness">
+          <span class="sep"></span>
+          <button id="draw-undo" type="button" data-icon="undo" title="Take back the last line (⌘Z)">Undo</button>
+          <button id="draw-clear" type="button" title="Wipe the drawing off the photos on screen">Clear</button>
+          <span class="sep"></span>
+          <!-- ⊘ shows or hides the lines -->
+          <button id="draw-hide" class="icon" type="button" data-icon="hide" aria-pressed="false" title="Hide the drawings (click again to show them)" aria-label="Hide the drawings"></button>
+          <button id="draw-done" type="button" data-icon="check" aria-pressed="true" title="Back to looking (Esc)">Done</button>
+        </div>
+        <!-- Lining the left photo up with the right (panes.js): its name on the stage starts it -->
+        <div class="stage-tools fades" id="adjust-tools" hidden>
+          <span class="adjust-what">Left photo: scroll to zoom it, drag to move it</span>
+          <span class="sep"></span>
+          <button id="adjust-reset" type="button" data-icon="undo" title="Back to how it was before any lining up">Reset</button>
+          <button id="adjust-done" type="button" data-icon="check" aria-pressed="true" title="Keep it lined up (Return). Esc leaves it as it was">Done</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="note-bar fades" id="note-bar" hidden></section>
+    <div class="split-h" id="split-drawer" title="Drag to resize the photos below" hidden></div>
+    <!-- The dock: every photo we made of the product (never the source photos: those are in the strip under the stage). Docked here, floating over the window, or tucked away (layout.js). -->
+    <section class="drawer" id="drawer" hidden>
+      <div class="drawer-head" id="drawer-head" title="Drag to move the photos. Let go at the bottom edge of the window to tuck them away.">
+        <span class="dock-grip" data-icon="dots" aria-hidden="true"></span>
+        <div class="tabs" id="drawer-tabs" role="tablist"></div>
+        <input id="thumb-size" type="range" title="Photo size" aria-label="Photo size">
+        <button class="icon" id="dock-tuck" type="button" data-icon="down" title="Tuck the photos away (⌘3)" aria-label="Tuck the photos away"></button>
+      </div>
+      <div class="drawer-body" id="drawer-body"></div>
+    </section>
+    <!-- The tucked-away dock: a bar across the whole width, PHOTOS spread along it, all of it one button. -->
+    <button class="dock-pop pops" id="dock-pop" type="button" title="Click to bring the photos back (⌘3)" aria-label="Bring the photos back" hidden><span>Photos</span><span>Photos</span><span>Photos</span><span>Photos</span><span>Photos</span></button>
+    <div class="dock-home pops" id="dock-home" hidden>Drop here to put the photos back</div>
+    <div class="empty-state fades" id="v-empty"></div>
+  </main>
+</div>
+<div class="drop-line" id="drop-line" hidden></div>
+<div class="dock-zone pops" id="dock-zone" hidden>Drag here to dock</div>
+<!-- Older versions of one view of ours: hover one to see it on the left, click to keep it there -->
+<!-- Claude sent something: the popup -->
+<aside class="desk-pop pops" id="desk-pop" role="alertdialog" aria-label="From Claude" hidden></aside>
+
+<!-- Folder picker: linking a job to its Dropbox folder -->
+<dialog id="picker">
+  <div class="picker-head">
+    <h2 id="picker-title">Choose the job's folder</h2>
+    <div class="seg" id="picker-roots"></div>
+  </div>
+  <p class="crumbs" id="picker-path"></p>
+  <ul class="picker-dirs" id="picker-dirs"></ul>
+  <div class="row end">
+    <button class="quiet" id="picker-up" type="button">Up one folder</button>
+    <span class="spacer"></span>
+    <button class="quiet" id="picker-close" type="button">Cancel</button>
+    <button class="primary" id="picker-use-folder" type="button">Use this folder</button>
+  </div>
+</dialog>
+
+<!-- Job settings -->
+<dialog id="job-dialog">
+  <form id="job-form" class="form">
+    <h2 id="job-dialog-title">Job</h2>
+    <label>Name <input id="job-name" required></label>
+    <div class="row">
+      <label>Due <input id="job-due" type="date"></label>
+      <label class="check"><input id="job-asap" type="checkbox"> As soon as possible</label>
+    </div>
+    <div class="field">Folder <span class="folder-line"><span id="job-folder" class="muted"></span><button class="quiet" id="job-folder-pick" type="button">Choose…</button><button class="quiet" id="job-folder-clear" type="button">Remove</button></span></div>
+    <p class="hint">Products in this folder join the job by themselves.</p>
+    <div class="row end">
+      <button class="quiet danger" id="job-delete" type="button">Delete job</button>
+      <button class="quiet" id="job-hide" type="button"></button>
+      <span class="spacer"></span>
+      <button class="quiet" id="job-cancel" type="button">Cancel</button>
+      <button class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Setup, the gear (setup.js): where the photos are, the data folder, the folder words. Per Mac. -->
+<dialog id="setup-dialog">
+  <form id="setup-form" class="form setup">
+    <h2>Setup</h2>
+    <div class="seg setup-tabs" role="tablist"><button type="button" role="tab" data-tab="folders" aria-pressed="true">Folders</button><button type="button" role="tab" data-tab="keys" aria-pressed="false">Keys</button></div>
+    <div id="setup-keys" hidden>
+      <p class="hint">Click a key, then press the one you want. Arrows, Esc and Return stay as they are; undoing a drawn line is ⌘Z. Saved on this Mac at once, no restart.</p>
+      <ul id="setup-keylist" class="setup-keylist"></ul>
+      <button class="quiet" id="keys-reset" type="button">All back to the usual keys</button>
+    </div>
+    <div id="setup-folders">
+    <p class="hint">Where QA Studio finds things on this Mac. Saved on this Mac only; QA Studio starts again to use it.</p>
+    <h3>Photo folders</h3>
+    <ul id="setup-roots" class="setup-roots"></ul>
+    <div class="row"><button class="quiet" id="setup-add" type="button">Add a folder…</button><span id="setup-found" class="setup-found"></span></div>
+    <p class="hint">Deliveries: a camera shoot there holds reference photos, an AI or GEN session folder holds finished work. Working files are edits and renders, in progress unless a folder says otherwise.</p>
+    <h3>Data folder</h3>
+    <div class="field"><span class="folder-line"><span id="setup-data" class="muted"></span><button class="quiet" id="setup-data-pick" type="button">Choose…</button></span></div>
+    <p class="hint">Your jobs, the cards from Claude and your drawings. In iCloud, both your Macs share them.</p>
+    <h3>Folder words</h3>
+    <p class="hint">Folder names that say what the photos in them are, beside the ones QA Studio knows already. Separate them with commas.</p>
+    <label>Reference photos <input id="setup-ref" placeholder="known: sources, originals, references, refs, raw"></label>
+    <label>Finished <input id="setup-final" placeholder="known: GENERATED, Completed…, … Output"></label>
+    <label>Masks, sheets and scratch <input id="setup-scrap" placeholder="known: masks, region, debug, tmp, qa…"></label>
+    <label>Older versions <input id="setup-older" placeholder="known: Alternatives and older edits, superseded, before, unused"></label>
+    <p class="hint" id="setup-file"></p>
+    </div>
+    <p class="setup-error" id="setup-error" hidden></p>
+    <div class="row end">
+      <button class="quiet" id="setup-reset" type="button">Back to the usual folders</button>
+      <span class="spacer"></span>
+      <button class="quiet" id="setup-cancel" type="button">Cancel</button>
+      <button class="primary" id="setup-save">Save and restart</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- How to use it: opened with ? (jobs column, the ? key, or the View menu) -->
+<dialog id="help-dialog">
+  <div class="help">
+    <h2>How to use QA Studio</h2>
+    <!-- help that shows rather than tells (tour.js) -->
+    <div class="help-start">
+      <button class="primary" id="help-tour" type="button">Take the quick tour</button>
+      <button class="quiet" id="help-hover" type="button">Explain as I hover</button>
+      <span class="hint">The tour lights up each part of the window. Hovering: whatever is under the pointer says what it does. Both are in the Help menu too.</span>
+    </div>
+    <section><h3>Arrange the window</h3><ul>
+      <li><b>Drag a row</b> up or down to put To review, Mentioned in chat, Answered or a job in your own order. Drag it onto a list at the left to move it there (onto a job: the product joins it); the × on a row you moved puts it back.</li>
+      <li><b>Drag the six dots</b> on a row, or “Drag to AI” above the photos, onto Claude or any AI: it gets one line of text with the path of a small brief, which starts with your notes and drawings. A click copies that line instead.</li>
+      <li><b>Drag the line</b> between two columns to make them wider or narrower. Drag a column very narrow and it folds away; click the thin rail to bring it back.</li>
+      <li><b>Drag the small bar</b> at the top of a column to move the whole column.</li>
+      <li><b>Drag the top edge of the photo strip.</b> Short, it is one row that grows with it; tall, it becomes a grid (the slider sets the photo size).</li>
+      <li><b>Drag the photo strip by its top bar</b> to float it anywhere. Let go at the bottom edge of the window and it tucks away into a bar that says PHOTOS across the bottom: click anywhere on that bar to bring it back. Drop it on its old place (or double-click its bar) to dock it again.</li>
+      <li><b>Big view</b> (B) gives the photos the whole window. <b>Bigger or smaller text:</b> ⌘+ and ⌘−.</li>
+      <li><b>⌘1, ⌘2, ⌘3</b> hide or show the lists, the products and the photo strip.</li>
+      <li>View › Usual Layout puts everything back.</li></ul></section>
+    <section><h3>Look</h3><ul>
+      <li>Scroll or pinch to zoom, drag to move, double-click for real pixels and again for the whole photo.</li>
+      <li>Side by side, Slider, See-through, Blink, Differences: keys 1 to 5.</li>
+      <li>Click a photo in the strip at the bottom to put it on the stage: every photo of ours goes on the <b>right</b>, the reference photos stay on the left. The <b>Left</b> / <b>Right</b> tag on a photo that is on screen is a button: click it to move that photo to the other side.</li>
+      <li><b>← and →</b> step through our views as they stand now (front, side, back…), newest photo of each. With Shift they flip through the reference photos. Older versions: Time Machine (the clock).</li>
+      <li><b>Refresh</b> (the ↻ beside the window’s title, or ⌘R) looks for new photos and anything Claude sent, right now.</li>
+      <li><b>The photo strip at the bottom</b> (the one you can move) holds only the photos we made, newest first, each named by the date and time it was made. The reference photos are not in it.</li>
+      <li><b>The small photos under the stage</b> are the reference photos: click one, or press and drag across them, to flip the left side. <b>Auto</b> keeps the left on the same side as ours (front, side, back) when the file names say which.</li>
+      <li><b>By view</b> (the first tab of the photo strip at the bottom): first the photos on the card from Claude, then <b>the latest of each view</b>, one photo each (front, side, back, close-up…); ← and → step through them. A photo with <b>+3</b> on it has steps folded inside (audits, masks, before copies): click +3 to unfold them.</li>
+      <li><b>Time Machine</b> (the clock in the tools under the photos, or H): a mode for going back in time on the photo on the right. In it: ▲ older and ▼ newer beside the photo, the older versions stacked behind it, a timeline of dates at the edge (scroll on the dates to go through time); click one to put it on the right. The purple <b>↺</b> (or U) puts the newest back; leaving the mode (the clock, H or Esc) does too. ↑ and ↓ go older and newer while it is on.</li>
+      <li><b>Past views</b> are views of ours that the newest finished set leaves out. They are never shown as Now: they are the last rows under By view, folded.</li>
+      <li><b>The ▲ beside the note</b> says how the photo was made (a reframe, a fal edit, a new render) and what was asked for.</li></ul></section>
+    <section><h3>Decide</h3><ul>
+      <li><b>Looks good</b> (G) and <b>Skip</b> move to the next product. <b>Needs work</b> (N) flags the photo and waits for your note.</li>
+      <li>J and K (or ↓ ↑) go to the next and previous product. F flags a photo.</li></ul></section>
+    <section><h3>Draw</h3><ul>
+      <li><b>Draw</b> (D): drag on a photo to show where something is wrong. Pick a colour (red, yellow, green, purple) and a thickness; ⌘Z undoes; hold Space to move the photo; Esc when done. <b>⊘</b> (left of Done) hides and shows the lines. A three-finger drag moves the photo and never draws. A drawing stays on the picture you drew on: when a new picture is saved under the same name, the lines stay with the old one (“Drawn on the earlier version” under the photo shows it).</li></ul></section>
+    <section><h3>From Claude</h3><ul>
+      <li><b>Click a SKU in a chat</b> and the product opens here, ours next to the reference photo.</li>
+      <li><b>Hand a product to Claude:</b> drag the six dots on its row, or “Drag to AI” above the photos, onto Claude or any AI that can read your files. What lands is one line of text with the path of a small brief (nothing is attached). The brief starts with your notes, flags and drawings, then lists every photo’s place on this Mac (now, before, and the reference photos). A card with no S number hands over what Claude wrote and its photos.</li>
+      <li><b>Mentioned in chat</b> lists every product Claude named lately, with its photo and name.</li>
+      <li><b>To review:</b> when Claude sends photos they pop up. <b>Look</b> opens them. <b>Looks good</b> / <b>Needs work</b> (G / N) mark the photo on the right, one photo at a time; the red <b>paper plane</b> (or Return in the reply box) sends your marks, your reply and anything you drew to Claude. Nothing goes before that.</li>
+      <li><b>Jobs</b> are your own lists, folded away at the bottom. Hover a job and press ✓ when you are done with it.</li></ul></section>
+    <div class="row end"><span class="spacer"></span><button class="primary" id="help-close" type="button">Got it</button></div>
+  </div>
+</dialog>
+<button class="update-pill" id="update" type="button" hidden></button>
+<div class="toast pops" id="toast" role="status" hidden></div>
+<div class="alert" id="alert" role="alert" hidden></div>
+
+<!-- The quick tour and the hover help (tour.js) -->
+<div class="tour" id="tour" hidden><div class="tour-spot" id="tour-spot"></div><div class="tour-card pops" id="tour-card"></div></div>
+<div class="hover-bubble pops" id="hover-bubble" hidden></div>
+<button class="hover-pill pops" id="hover-pill" type="button" hidden>Explaining as you hover · Esc or click here to stop</button>
+<script src="core.js"></script>
+<script src="setup.js"></script>
+<script src="layout.js"></script>
+<script src="catalog.js"></script>
+<script src="projects.js"></script>
+<script src="verdicts.js"></script>
+<script src="compare.js"></script>
+<script src="jobs.js"></script>
+<script src="jobdialog.js"></script>
+<script src="viewer.js"></script>
+<script src="story.js"></script>
+<script src="dock.js"></script>
+<script src="desk.js"></script>
+<script src="card.js"></script>
+<script src="draw.js"></script>
+<script src="history.js"></script>
+<script src="panes.js"></script>
+<script src="brief.js"></script>
+<script src="tour.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
